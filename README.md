@@ -1,24 +1,63 @@
-# GSTR-1 JSON Generator – New Kerala Store
+# GSTR-1 JSON Generator
 
-A browser app that reads `GST_Accounting_FY_2026-27.xlsx` and produces the GSTR-1 JSON for upload on the GST portal. Everything runs in the browser, so no data leaves your computer.
+Turns a client's accounting workbook into the GSTR-1 JSON file for the GST portal / offline tool.
 
-## Use
-1. Open `index.html` (double-click it, or host the folder on GitHub Pages). SheetJS is bundled in `lib/`, so it works offline.
-2. Drop the workbook, pick the month (the latest month is selected by default).
-3. Check the figures and validation messages. You can edit any value.
-4. Click **Generate GSTR-1 JSON** to get `returns_GSTR1_<GSTIN>_<MMYYYY>.json`.
+All the work (reading the workbook, totals, checks, building the JSON) is done by the Python package in `gstr1/`. The same code runs in two places:
 
-Use **Settings** to change GSTIN, HSN, description, UQC, JSON version or invoice prefix. Settings are saved in localStorage.
+- **In the browser.** The web page loads Python through [Pyodide](https://pyodide.org), which is bundled in `vendor/`. The workbook is never uploaded anywhere.
+- **On the command line**, for scripting or batch use.
 
-## How figures are computed
-The workbook's formula cells usually have no saved values, so the app works the figures out from the raw data:
-- **Invoices**: month sheet, rows from row 4 while column A starts with `NKS`. Taxable value = column E + column F. From/To/count come from the first, last and number of rows.
-- **Quantity**: `Inventory` sheet, the column whose header date falls in the month, summing the item rows down to the `Total` row.
-- **Purchase** (shown for information only): `Purchase` sheet, column E for bills dated in the month.
-- If `Sales HSN Summary`, `Invoice Nos` or the Total cells have saved values, they're compared with these figures and any differences are shown as warnings.
+## Web app
 
-## Test
+Open the GitHub Pages site, drop the workbook, pick the month or quarter, check the figures and click **Download JSON**.
+
+- The client is recognised from the GSTIN printed in the workbook. Settings (JSON version, layout, HSN descriptions, …) are remembered per GSTIN in that browser.
+- Every figure can be edited before download. Taxes and checks recalculate as you type.
+- To run it locally (browsers won't start Python from a `file://` page), use:
+
 ```bash
-node test/run.js path/to/GST_Accounting_FY_2026-27.xlsx path/to/filed_GSTR1.json
+python -m gstr1 serve
 ```
-This checks October 2026 and November 2026 against known figures. If you pass a filed November JSON, it also compares the output with it, ignoring chksum, flag and fil_dt. Keep workbooks and filed returns out of the repo (`samples/` is git-ignored).
+
+## Command line
+
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+python -m gstr1 Accounting_FY_2026-27.xlsx --list
+```
+
+```bash
+python -m gstr1 Accounting_FY_2026-27.xlsx --period FY2026-Q2
+```
+
+```bash
+python -m gstr1 GST_Accounting_FY_2026-27.xlsx --period 2026-11 -o nov.json
+```
+
+Periods are `YYYY-MM` for a month or `FYyyyy-Qn` for a quarter (Indian FY, so `FY2026-Q2` is Jul–Sep 2026, return period `092026`). The command prints the totals and checks. It exits with code 1 if any check is an error.
+
+## Workbook layouts supported
+
+| Layout | How it's recognised | Where figures come from |
+|---|---|---|
+| **Monthly sheets** (e.g. New Kerala Store) | sheets named `Apr 26`, `Nov 26` … | Month sheet rows from row 4 (invoice no in A, exempt sale E, taxable F, rate I), quantity from the `Inventory` sheet's column for the month. `Sales HSN Summary`, `Invoice Nos` and Total cells are only cross-checked. |
+| **Sales register** (e.g. Shree Arun Traders) | a `Sales Register` sheet with `Invoice No` and `Taxable Value` headers | One row per invoice line. Columns are found by header name. `Customer Master` gives recipient GSTIN / place of supply for B2B. |
+
+Tables produced: B2B (4A), B2C others (7), nil / exempt (8), HSN summary split B2B / B2C (12) and documents issued (13).
+
+Two JSON layouts are available in Settings: **Full** (the portal download format, as filed for New Kerala Store) and **Offline tool** (only filled sections, as the GST offline tool exports).
+
+## Checks
+
+GSTIN check digit · invoices found · no gaps or duplicates in each series · series continues from the previous period · invoice dates inside the period · HSN total = B2B + B2C + nil · quantity > 0 and description filled for each HSN · cancelled ≤ total · B2B customers have a GSTIN · tax in the register = rate × taxable value · cached summary cells agree with the raw rows.
+
+## Tests
+
+```bash
+pytest -q
+```
+
+Unit tests always run. The end-to-end tests compare generated files with returns that were actually filed. They need local copies of the workbooks, which are never committed (see `tests/conftest.py` for the environment variables).

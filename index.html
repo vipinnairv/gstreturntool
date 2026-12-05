@@ -3,87 +3,108 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GSTR-1 JSON Generator – New Kerala Store</title>
-<style>
-  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #222; }
-  header { background: #1f4e79; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
-  header h1 { font-size: 18px; margin: 0; }
-  header button { background: #fff; color: #1f4e79; }
-  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
-  section { background: #fff; border: 1px solid #dde; border-radius: 6px; padding: 14px 18px; margin-bottom: 16px; }
-  h2 { font-size: 16px; margin: 0 0 10px; }
-  table { border-collapse: collapse; width: 100%; margin-bottom: 10px; font-size: 14px; }
-  th, td { border: 1px solid #ccd; padding: 5px 8px; text-align: left; }
-  th { background: #eef2f7; }
-  td input { width: 100%; box-sizing: border-box; border: 1px solid #bbc; padding: 3px; font: inherit; }
-  button { padding: 7px 14px; border: 1px solid #1f4e79; background: #1f4e79; color: #fff; border-radius: 4px; cursor: pointer; font: inherit; }
-  button.secondary { background: #fff; color: #1f4e79; }
-  #drop { border: 2px dashed #99a; border-radius: 6px; padding: 28px; text-align: center; cursor: pointer; }
-  #drop.over { background: #eef4ff; }
-  .msg { padding: 4px 8px; margin: 3px 0; border-radius: 3px; font-size: 14px; }
-  .msg.error { background: #fde2e2; } .msg.warn { background: #fff4d6; } .msg.ok { background: #e3f5e1; }
-  pre { background: #f3f3f3; padding: 10px; max-height: 360px; overflow: auto; font-size: 12px; }
-  .hidden { display: none; }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  label.f { display: block; margin: 6px 0; } label.f span { display: inline-block; width: 160px; }
-  label.f input { width: 320px; padding: 4px; }
-</style>
+<title>GSTR-1 JSON Generator</title>
+<link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
-<header><h1>GSTR-1 JSON Generator – New Kerala Store</h1><button id="btnSettings">Settings</button></header>
+<header class="topbar">
+  <div class="brand"><span class="logo">R1</span><div><b>GSTR-1 JSON Generator</b><small>Excel workbook → portal upload file</small></div></div>
+  <div class="top-right">
+    <span id="pyStatus" class="status loading"><i></i><span>Starting Python…</span></span>
+    <div id="clientChip" class="client hidden"><span id="clientName"></span><code id="clientGstin"></code></div>
+    <button id="btnSettings" class="btn ghost" disabled title="Client settings">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      Settings</button>
+  </div>
+</header>
+
 <main>
-  <section id="settings" class="hidden">
-    <h2>Settings</h2>
-    <label class="f"><span>GSTIN</span><input id="s_gstin"></label>
-    <label class="f"><span>HSN</span><input id="s_hsn"></label>
-    <label class="f"><span>HSN description</span><input id="s_desc"></label>
-    <label class="f"><span>UQC</span><input id="s_uqc"></label>
-    <label class="f"><span>JSON version</span><input id="s_version"></label>
-    <label class="f"><span>Invoice prefix</span><input id="s_prefix"></label>
-    <div class="row"><button id="btnSaveSettings">Save</button><button class="secondary" id="btnResetSettings">Reset to defaults</button></div>
+  <!-- Upload -->
+  <section id="uploadCard" class="card upload">
+    <label id="drop" class="drop">
+      <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+      <svg viewBox="0 0 24 24" width="44" height="44"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm-1 7V3.5L18.5 9zM8 13l2.5 4L13 13.5l3 4.5H8z" opacity=".9"/></svg>
+      <b>Drop the accounting workbook here</b>
+      <span>or <u>browse</u> for the .xlsx file</span>
+      <small>🔒 The file is read inside this browser by Python. Nothing is uploaded.</small>
+    </label>
   </section>
 
-  <section>
-    <h2>1. Upload workbook</h2>
-    <div id="drop">Drop <b>GST_Accounting_FY_2026-27.xlsx</b> here or click to choose<input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden></div>
-    <p id="fileInfo"></p>
-    <div class="row hidden" id="monthRow"><label>Month: <select id="month"></select></label></div>
+  <section id="fileBar" class="card filebar hidden">
+    <div class="fileinfo">
+      <span class="fileicon">XLSX</span>
+      <div><b id="fileName"></b><small id="fileMeta"></small></div>
+    </div>
+    <div class="period">
+      <div class="seg" id="freq">
+        <button data-kind="month">Monthly</button><button data-kind="quarter">Quarterly</button>
+      </div>
+      <select id="period"></select>
+      <span class="fp">Return period <code id="fp"></code></span>
+    </div>
+    <button class="btn ghost" id="btnChange">Change file</button>
   </section>
 
-  <section id="review" class="hidden">
-    <h2>2. Review</h2>
-    <h3>HSN summary (B2C)</h3>
-    <table><tr><th>HSN</th><th>Description</th><th>UQC</th><th>Qty</th><th>Taxable value</th><th>Rate</th><th>Tax</th></tr>
-      <tr><td id="r_hsn"></td><td id="r_desc"></td><td id="r_uqc"></td>
-      <td><input id="e_qty" type="number" step="0.01"></td><td><input id="e_txval" type="number" step="0.01"></td><td>0</td><td>0</td></tr></table>
-    <h3>Nil rated / exempt / non-GST</h3>
-    <table><tr><th>Supply type</th><th>Nil rated</th><th>Exempted</th><th>Non-GST</th></tr>
-      <tr><td>Intra-state B2B</td><td>0</td><td>0</td><td>0</td></tr>
-      <tr><td>Intra-state B2C</td><td><input id="e_nil" type="number" step="0.01"></td><td>0</td><td>0</td></tr>
-      <tr><td>Inter-state B2B</td><td>0</td><td>0</td><td>0</td></tr>
-      <tr><td>Inter-state B2C</td><td>0</td><td>0</td><td>0</td></tr></table>
-    <h3>Documents issued (Invoices for outward supply)</h3>
-    <table><tr><th>From</th><th>To</th><th>Total</th><th>Cancelled</th><th>Net issued</th></tr>
-      <tr><td><input id="e_from"></td><td><input id="e_to"></td><td><input id="e_totnum" type="number"></td>
-      <td><input id="e_cancel" type="number" value="0"></td><td id="r_net"></td></tr></table>
-    <h3>Information</h3>
-    <table id="info"></table>
-    <h3>Validation</h3>
-    <div id="msgs"></div>
-  </section>
+  <div id="review" class="hidden">
+    <section class="kpis">
+      <div class="kpi"><small>Total taxable value</small><b id="kTxval"></b><span id="kSplit"></span></div>
+      <div class="kpi"><small>Tax (CGST + SGST + IGST)</small><b id="kTax"></b><span id="kTaxSplit"></span></div>
+      <div class="kpi"><small>Invoices issued</small><b id="kInv"></b><span id="kDocs"></span></div>
+      <div class="kpi"><small>Purchase · margin</small><b id="kPur"></b><span id="kMargin"></span></div>
+    </section>
 
-  <section id="download" class="hidden">
-    <h2>3. Download</h2>
-    <div class="row"><button id="btnGen">Generate GSTR-1 JSON</button><button class="secondary" id="btnCopy">Copy JSON</button><span id="fname"></span></div>
-    <pre id="preview"></pre>
-  </section>
+    <section class="card checks" id="checksCard">
+      <header><h2>Checks</h2><span id="checkSummary" class="pill"></span><button class="link" id="toggleOk">Show passed</button></header>
+      <ul id="checks"></ul>
+    </section>
+
+    <div id="tables"></div>
+  </div>
+
+  <footer class="hint">Runs entirely in your browser · Python <span id="pyVer"></span> via Pyodide · <a href="https://github.com/vipinnairv/gstreturntool">source</a></footer>
 </main>
-<script src="lib/xlsx.full.min.js"></script>
-<script src="src/settings.js"></script>
-<script src="src/readWorkbook.js"></script>
-<script src="src/extract.js"></script>
-<script src="src/buildJson.js"></script>
-<script src="src/validate.js"></script>
-<script src="src/main.js"></script>
+
+<div id="actionBar" class="actionbar hidden">
+  <div><small>File</small><code id="fname"></code></div>
+  <div class="actions">
+    <button class="btn ghost" id="btnPreview">Preview JSON</button>
+    <button class="btn ghost" id="btnCopy">Copy</button>
+    <button class="btn primary" id="btnDownload">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 16 7 11h3V4h4v7h3zm-7 2h14v2H5z"/></svg>
+      Download JSON</button>
+  </div>
+</div>
+
+<dialog id="settingsDlg">
+  <form method="dialog">
+    <header><h2>Client settings</h2><button class="x" value="cancel">×</button></header>
+    <p class="muted">Saved in this browser for the client's GSTIN.</p>
+    <div class="grid2">
+      <label>Business name<input name="name"></label>
+      <label>GSTIN<input name="gstin" maxlength="15" style="text-transform:uppercase"></label>
+      <label>JSON version<input name="version" placeholder="GST3.2.4"></label>
+      <label>JSON layout<select name="style"></select></label>
+      <label>Default HSN <small>(monthly-sheet workbooks)</small><input name="hsn"></label>
+      <label>Default UQC<input name="uqc"></label>
+      <label>Invoice prefix <small>(blank = detect)</small><input name="prefix"></label>
+      <label>Files returns<select name="frequency"><option value="month">Monthly</option><option value="quarter">Quarterly (QRMP)</option></select></label>
+    </div>
+    <footer><button class="btn ghost" value="reset" id="btnReset">Reset to defaults</button><span></span>
+      <button class="btn ghost" value="cancel">Cancel</button><button class="btn primary" value="save">Save</button></footer>
+  </form>
+</dialog>
+
+<dialog id="previewDlg" class="wide">
+  <form method="dialog">
+    <header><h2>JSON preview</h2><button class="x">×</button></header>
+    <pre id="preview"></pre>
+  </form>
+</dialog>
+
+<div id="toast" class="toast"></div>
+<div id="busy" class="busy hidden"><div class="spinner"></div><span id="busyText">Working…</span></div>
+
+<script src="vendor/pyodide/pyodide.js"></script>
+<script src="assets/app.js"></script>
 </body>
 </html>
